@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>霓虹断层 · NEON RIFT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100d24;color:white;overflow:hidden;font:700 16px "PingFang SC","Microsoft YaHei",sans-serif;user-select:none}
+canvas,main,#dialog{position:fixed;inset:0;width:100%;height:100%}
+#hud{pointer-events:none}
+main{background:linear-gradient(90deg,#10092377,transparent 60%),url(cover.png) 61% center/cover;display:flex;align-items:center}
+main:before{content:"";position:absolute;inset:0;background:radial-gradient(#61306555 15%,transparent 19%) 0 0/7px 7px,linear-gradient(100deg,#0c0a1c 25%,#19112e 70%);clip-path:polygon(0 0,34% 0,26% 7%,39% 1%,24% 18%,32% 14%,30% 19%,39% 17%,29% 27%,36% 25%,31% 38%,45% 31%,35% 43%,39% 42%,29% 56%,42% 51%,33% 59%,37% 58%,28% 73%,36% 69%,32% 76%,40% 73%,28% 89%,33% 87%,21% 100%,0 100%)}
+#home{position:relative;margin-left:7vw;font-size:min(1vw,1.68vh);transform:rotate(-5deg) skew(-7deg);width:30em}
+h1{margin:.12em 0 .15em;font:1000 10.6em/.98 "PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:-.04em;-webkit-text-stroke:.045em;paint-order:stroke;text-shadow:.035em .035em #131027,.07em .065em #ff1174,-.045em -.018em #16eeff}
+h1 span{display:block;color:#ffdf14;margin-left:.35em}
+.en{font:1000 italic 2.45em/1 Arial,sans-serif;letter-spacing:.135em;color:white;display:flex;gap:.3em;align-items:center}
+.en:before,.en:after{content:"";display:inline-block;width:1.6em;height:.65em;background:repeating-linear-gradient(110deg,#00f7fc 0 20%,transparent 21% 30%)}
+#actions{margin-top:3.5em;transform:rotate(5deg);width:23em}
+button{font-size:16px;font-family:inherit;font-weight:900;color:white;background:#131027;border:2px solid white;cursor:pointer;padding:12px 26px;transition:transform .12s,background .12s;letter-spacing:.08em}
+button:hover{transform:translate(4px,-3px);background:#f12d7d}
+button:active{transform:translate(2px,2px)}
+.primary{background:#ffdf12;color:#110d22;box-shadow:5px 5px #110d22,9px 9px #fa1574;border:3px solid #110d22;font-size:22px;-webkit-text-stroke:1px}
+.primary:hover{background:#5affff}
+#play{font-size:2.1em;width:100%;display:flex;justify-content:space-between;align-items:center;padding:.48em 1em}
+#play:after{content:'➤';font:1000 1.15em Arial}
+#help{margin-top:1.4em;font-size:1.18em;padding:.52em 1.4em;background:#100b24cc}
+#help:hover{background:#ec1376}
+#sound{position:fixed;right:3vw;top:4vh;padding:9px 12px;transform:skew(-8deg);box-shadow:4px 4px #f72776}
+svg{width:24px;vertical-align:middle}
+#edition{position:absolute;bottom:4vh;right:3vw;font:italic 900 13px Arial;background:#0b0920;padding:7px 17px;letter-spacing:2px;transform:rotate(-4deg);box-shadow:4px 4px #0ef}
+#dialog{display:grid;place-items:center;background:#0d0825ac;backdrop-filter:blur(5px)}
+article{width:min(490px,92vw);padding:28px 36px;background:radial-gradient(#41245280 14%,transparent 19%) 0 0/6px 6px,#14112c;border:3px solid white;box-shadow:8px 8px #ff1973,-6px -5px #14f8f8;max-height:96vh;overflow:auto}
+h2{font-size:38px;transform:skew(-9deg);margin:0;color:#ffe020;text-shadow:3px 3px #f31278}
+p{line-height:1.7}section{display:grid;grid-template-columns:1fr 1.5fr;line-height:2.1;border-block:1px solid #fff5;padding:8px 0}
+b{color:#48f6ff;font:900 16px/2.1 Arial}
+footer{display:flex;align-items:center;justify-content:space-between;margin-top:22px;padding-bottom:10px}
+input{accent-color:#00f4ff;vertical-align:middle}
+[hidden]{display:none!important}
+@media(max-aspect-ratio:1/1){#home{font-size:1.68vw}main{background-position:67% center}main:before{opacity:.7}}
+</style>
+<body>
+<canvas id="world"></canvas><canvas id="hud"></canvas>
+<main id="menu">
+<div id="home"><div class="en">NEON RIFT</div><h1>霓虹<span>断层</span></h1>
+<div id="actions"><button id="play" class="primary">开始对决</button><button id="help">操作指南</button></div></div>
+<div id="edition">01　/　SUNSET ROOFTOP</div>
+</main>
+<div id="dialog" hidden><article>
+<h2 id="heading">操作指南</h2><p id="desc"></p>
+<section>
+<b>W A S D　/　空格</b>移动　/　二段跳
+<b>鼠标左键　/　R</b>连续射击　/　换弹
+<b>按住鼠标右键</b>开镜瞄准，松开退出
+<b>Shift</b>向移动方向闪现
+<b>E</b>左手释放脉冲，回血并震退近敌
+<b>Q</b>超载，射速提升且无限弹药
+<b>Esc　/　P</b>暂停与设置
+</section>
+<p>鼠标灵敏度　<input aria-label="鼠标灵敏度" id="sense" type="range" min="3" max="24" value="10"></p>
+<footer><button id="back">主菜单</button><button class="primary" id="resume">继续</button></footer>
+</article></div>
+<button id="sound" aria-label="声音开关"><svg viewBox="0 0 24 24"><path fill="white" d="M2 9H6L12 4V20L6 15H2Z"/><path id="waves" fill="none" stroke="white" stroke-width="2" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/></svg></button>
+<script src="vendor/three.min.js"></script><script src="sky.js"></script><script src="art.js"></script><script src="rig.js"></script><script src="game.js"></script>
+</body></html>

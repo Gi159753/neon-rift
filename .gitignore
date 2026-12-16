@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+# Earlier local captures
+/*.mp4
+/*.jpg
+!/太阳雨调光.jpg
