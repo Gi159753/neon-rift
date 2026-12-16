@@ -3,6 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>霓虹断层 · NEON RIFT</title>
+<meta name="description" content="在太阳雨中的霓虹屋顶挑战 3 名 AI 对手。每局 3 分钟，抢占 A 区，支持桌面浏览器键鼠试玩。">
+<meta property="og:title" content="霓虹断层 · NEON RIFT">
+<meta property="og:description" content="一场 1 对 3 的屋顶争夺战。用电脑浏览器打开，直接试玩。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gi159753.github.io/neon-rift/">
+<meta property="og:image" content="https://gi159753.github.io/neon-rift/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#100d24;color:white;overflow:hidden;font:700 16px "PingFang SC","Microsoft YaHei",sans-serif;user-select:none}
 canvas,main,#dialog{position:fixed;inset:0;width:100%;height:100%}
@@ -1146,7 +1153,42 @@ let beat=0,nextBeat=0
 let hazard=0,special=0,explosion=0
 let aimHeld=false,aimPhase=0,ads=0
 let mode='menu',keys={},firing=false,sound=true,audio,locked=false,drag=false
-const info='1 对 3 · 独占中央 A 区每秒 +4%，每击倒一名敌人 +20%。双方同时在场会中断占领。先到 100% 的一方获胜。'
+const roundSeconds=180,killBonus=2,bonusLimit=30
+const info='独占 A 区每秒 +1%，双方在场时暂停占领。站在区内击倒对手 +2%，每队累计最多 +30%。先到 100% 或 3 分钟结束时领先者获胜。平分进入加时，先得分者胜。'
+const onPoint=p=>flat(p)<5
+function scoreState(){return {score:0,bonus:0,partial:0,kills:0}}
+function awardKnockout(side,eligible){
+ side.kills++
+ if(!eligible||side.bonus>=bonusLimit||player.score>=100||team.score>=100)return 0
+ side.bonus+=killBonus
+ side.score=Math.min(100,side.score+killBonus)
+ return killBonus
+}
+function updatePoint(dt){
+ const a=!dead&&onPoint(player.p)
+ const b=enemies.some(e=>!e.respawn&&onPoint(e.p))
+ stat=a&&b?2:a?1:b?-1:0
+ if((stat===1||stat===-1)&&player.score<100&&team.score<100){
+  const owner=a?player:team
+  owner.partial+=dt
+  if(owner.partial>=1-1e-8){
+   owner.partial=Math.max(0,owner.partial-1)
+   owner.score=Math.min(100,owner.score+1)
+  }
+ }
+ if(time<roundSeconds-1e-8&&player.score<100&&team.score<100)return
+ if(player.score===team.score)return
+ const win=player.score>team.score
+ beep(win?330:220,win?1320:44,.9,.12)
+ screen(win?'win':'lose')
+}
+function clockText(seconds){
+ return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}
+function matchClock(){
+ const left=Math.max(0,Math.ceil(roundSeconds-time-1e-8))
+ return left?clockText(left):'加时'
+}
 function beep(f,end,len=.1,vol=.045,type='triangle'){
  if(!sound||!audio)return
  let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
@@ -1224,12 +1266,12 @@ function reset(){
  resetActions()
  aimHeld=false;ads=aimPhase=0
  beat=nextBeat=hazard=explosion=0;special=6;warning.visible=false
- player=person(14,250);team={score:0,kills:0};enemies=squadRigs.map((_,i)=>deploy(i))
+ player=Object.assign(person(14,250),scoreState());team=scoreState();enemies=squadRigs.map((_,i)=>deploy(i))
  time=yaw=pitch=reload=dash=heal=boost=damage=kick=hit=cd=laserTime=dead=jumps=walk=heat=0
  ult=30;ammo=28;stat=0
  for(let b of bullets)removeOrb(b.obj)
  bullets.length=pops.length=0
- note('1 对 3  ·  独占 A 区或击倒敌人，先到 100%',3)
+ note('独占 A 区每秒 +1%   ·   区内击倒 +2%',3)
 }
 function screen(next){
  mode=next;keys={};aimHeld=firing=drag=false;ads=aimPhase=0
@@ -1246,7 +1288,13 @@ function screen(next){
  if(document.pointerLockElement)document.exitPointerLock()
  $('heading').textContent={help:'操作指南',pause:'对决暂停',win:'胜利！',lose:'惜败！'}[mode]||''
  $('resume').textContent=mode==='pause'?'继续对决':mode==='help'?'开始对决':'再战一局'
- $('desc').textContent=['win','lose'].includes(mode)?'占领进度 '+Math.floor(player.score)+'%  对  '+Math.floor(team.score)+'%　｜　击倒 '+player.kills+' 次　｜　用时 '+Math.floor(time)+' 秒':info
+ const desc=$('desc')
+ if(mode==='win'||mode==='lose'){
+  const reason=time>roundSeconds+.001?'加时决胜':Math.max(player.score,team.score)>=100?'进度达标':'时间到'
+  desc.textContent=reason+'　'+player.score+'% 对 '+team.score+'%　｜　击倒 '+player.kills+' 次　｜　'+clockText(Math.round(time))
+ }else{
+  desc.textContent=mode==='pause'?info+'　击倒奖励已获 '+player.bonus+'% / '+bonusLimit+'%':info
+ }
 }
 function begin(){reset();screen('play')}
 $('play').onclick=begin;$('help').onclick=()=>screen('help')
@@ -1332,8 +1380,10 @@ function hurtEnemy(enemy,n,head){
  combo.text=head?'暴击! '+combo.sum:combo.sum;combo.color=head?'#ffe022':'white'
  beep(head?1400:820,head?750:455,.12,.06,'square')
  if(enemy.hp<=0){
-  explosion=.52;debrisAt.copy(enemy.p);if(enemy.i===0)hazard=0;enemy.respawn=4.8;player.kills++;player.score=Math.min(100,player.score+20)
-  note('击倒  ×  '+enemy.name+'     +20%',1.9);beep(1046,260,.48,.1)
+  explosion=.52;debrisAt.copy(enemy.p);if(enemy.i===0)hazard=0;enemy.respawn=4.8
+  const bonus=awardKnockout(player,!dead&&onPoint(player.p))
+  const reward=bonus?'   +'+bonus+'%'+(player.bonus===bonusLimit?'  ·  奖励已满':''):onPoint(player.p)?'':'   进入 A 区争夺进度'
+  note('击倒  ×  '+enemy.name+reward,1.5);beep(1046,260,.48,.1)
   pops.push({p:enemy.p.clone().add(V(0,1.4,0)),t:.75,text:'K.O.!',color:'#ffe100',large:true})
  }
 }
@@ -1413,14 +1463,14 @@ function rival(enemy,dt){
   let hand=enemy.burst%2;enemyKicks[hand]=1;enemyFlash[hand].getWorldPosition(origin)
   let d=(enemy.aimAt||player.p).clone().sub(origin);d.x+=Math.sin(time*16)*.47;d.z+=Math.cos(time*14)*.47
   let obj=new T.Mesh(orbGeo,orbMat);obj.add(new T.Mesh(glowGeo,glowMat));glow(obj,0,0,0,hot,1.7,1.7);scene.add(obj);obj.position.copy(origin)
-  bullets.push({obj,v:d.normalize().multiplyScalar(18),age:0})
+  bullets.push({obj,source:enemy,v:d.normalize().multiplyScalar(18),age:0})
   beep(125,50,.13,.035,'square');enemy.burst--;enemy.shotTimer=enemy.burst?.19:1.85+i*.18
  }
 }
-function takeDamage(n){
+function takeDamage(n,eligible){
  player.hp=Math.max(0,player.hp-n);damage=.39;heat=2.9;beep(95,28,.22,.18,'sawtooth')
  if(!player.hp){
-  resetActions();reload=0;dead=3;team.kills++;team.score=Math.min(100,team.score+20);boost=0;aimHeld=firing=drag=false;ads=aimPhase=0;noticeTime=hazard=0
+  resetActions();reload=0;dead=3;awardKnockout(team,eligible);boost=0;aimHeld=firing=drag=false;ads=aimPhase=0;noticeTime=hazard=0
  }
 }
 function danger(dt){
@@ -1437,7 +1487,7 @@ function danger(dt){
    warningMat.opacity=.33+.16*Math.sin(time*27)
    if(!hazard){
     beep(160,24,.39,.15,'sawtooth')
-    if(player.p.distanceTo(warning.position)<3.5&&player.p.y<1.6&&dash<3.38)takeDamage(48)
+    if(player.p.distanceTo(warning.position)<3.5&&player.p.y<1.6&&dash<3.38)takeDamage(48,onPoint(enemy.p))
    }
   }
  }
@@ -1452,7 +1502,7 @@ function projectiles(dt){
   if(yes||b.age>3||p.y<0||walls.some(w=>w.containsPoint(p))){
    removeOrb(b.obj);bullets.splice(i,1)
    if(yes&&dash<3.38){
-    takeDamage(11)
+    takeDamage(11,!b.source.respawn&&onPoint(b.source.p))
    }
   }
  }
@@ -1493,16 +1543,12 @@ function update(dt){
  if(!dead&&(firing||keys.KeyF)&&!cd&&!reload&&!cast)shoot()
  for(const e of enemies)e.rig.bot.visible=e.rig.shade.visible=!e.respawn
  projectiles(dt);danger(dt);explosion=tick(explosion)
- let a=!dead&&flat(player.p)<5,b=enemies.some(e=>!e.respawn&&flat(e.p)<5)
- stat=a&&b?2:a?1:b?-1:0
- if(stat===1||stat===-1){let who=a?player:team;who.score=Math.min(100,who.score+dt*4)}
+ updatePoint(dt)
  ring.material.color.setHex([pink,white,cyan,gold][stat+1]);curtain.material.color.copy(ring.material.color)
  curtain.material.opacity=.18+.06*Math.sin(time*5)
  for(let t of pops)t.t-=dt
  while(pops.length&&pops[0].t<0)pops.shift()
- if(player.score>=100||team.score>=100){
-  let win=player.score>=100;beep(win?330:220,win?1320:44,.9,.12);screen(win?'win':'lose')
- }
+
 }
 function render(){
  poseView()
@@ -1610,7 +1656,8 @@ function drawHUD(){
   let heading=Math.atan2(player.p.x,player.p.z)-yaw
   c.save();c.translate(X,47);c.rotate(-heading);label('▲',0,-36,13,yellow,3);c.restore()
  }
- label(['敌方占领','争夺据点','正在占领','争夺中'][stat+1],X,85,16,'white',4)
+ label(['敌方占领','争夺据点','正在占领','争夺中'][stat+1],X-34,89,16,'white',4)
+ label(matchClock(),X+36,89,18,time>=roundSeconds-30?yellow:'white',4)
  if(noticeTime)label(notice,X,121,17,yellow,4)
  if(hazard&&player.p.distanceTo(warning.position)<3.5){
   panel(X-110,Y+91,212,32,red,9);label('⚠  离开红圈或跳跃！',X,Y+107,17,'white',2)
